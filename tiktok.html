@@ -457,11 +457,23 @@ th.sortable:hover{color:var(--gray800)}
 </div>
 <script>
 let D;
+// Hero/ringkasan memakai TOTAL SEMUA CREATOR (overview.raw, cocok dgn Seller Center). Tabel creator, tier, retensi tetap creator GMV >= Rp100 rb.
+function applyRaw(X){
+  Object.keys(X).forEach(function(k){var v=X[k];
+    if(!v||typeof v!=='object'||!v.overview||!v.overview.raw||v.overview.floor)return;
+    var o=v.overview,r=o.raw;
+    o.floor={total_gmv:o.total_gmv,total_orders:o.total_orders,commission:o.commission,refunded:o.refunded,refund_rate:o.refund_rate,avg_aov:o.avg_aov};
+    o.total_gmv=r.gmv;o.total_orders=r.orders;o.avg_aov=r.orders?Math.floor(r.gmv/r.orders):0;o.commission=r.commission;
+    o.commission_pct=r.gmv?Math.round(r.commission/r.gmv*1000)/10:0;o.refunded=r.refunded;
+    o.refund_rate=r.gmv?Math.round(r.refunded/r.gmv*1000)/10:0;o.gmv_per_day=Math.round(r.gmv/o.days);
+  });
+}
 async function loadDataAndInit(){
   try {
     const ttRes = await fetch('data.json');
     if(!ttRes.ok) throw new Error('HTTP '+ttRes.status);
     D = await ttRes.json();
+    applyRaw(D);
     hydrate();
     populatePeriodDropdown();
     document.getElementById('modeSel').value=PM;
@@ -614,7 +626,8 @@ function renderHero(){
   document.getElementById('hero-strip').innerHTML=`
     <div class="hero-kpi"><div class="hk-label">${currentPeriodConfig().label} · GMV Total</div>
       <div class="hk-val big">${R(o.total_gmv)}</div>
-      <div class="hk-sub">Rp ${N(o.gmv_per_day)}/hari</div>
+      <div class="hk-sub">Rp ${N(o.gmv_per_day)}/hari · semua creator</div>
+      ${o.floor?`<div class="hk-sub" style="font-size:10px;opacity:.7">creator ≥ Rp100 rb: ${R(o.floor.total_gmv)} (${Math.round(o.floor.total_gmv/o.total_gmv*100)}%)</div>`:''}
       ${bench.available?hDelta(o.total_gmv,bench.overview.total_gmv)+`<div style="font-size:10px;color:rgba(255,255,255,.3);margin-top:2px">vs ${bench.label}${bench.estimate?' <span class="est-badge">estimasi</span>':''}</div>`:'<div style="font-size:10px;color:rgba(255,255,255,.3);margin-top:7px">Belum ada pembanding</div>'}
     </div>
     <div class="hero-sep"></div>
@@ -624,7 +637,7 @@ function renderHero(){
     <div class="hero-kpi"><div class="hk-label">Avg AOV</div><div class="hk-val">${R(o.avg_aov)}</div><div class="hk-sub">per transaksi</div>
       ${bench.available?hDelta(o.avg_aov,bench.overview.avg_aov):''}</div>
     <div class="hero-sep"></div>
-    <div class="hero-kpi"><div class="hk-label">Active Creators</div><div class="hk-val">${N(o.active_creators)}</div><div class="hk-sub">creator dengan GMV>0</div>
+    <div class="hero-kpi"><div class="hk-label">Active Creators</div><div class="hk-val">${N(o.active_creators)}</div><div class="hk-sub">creator GMV ≥ Rp100 rb${o.raw&&o.raw.creators?` <span style="opacity:.7">(GMV>0: ${N(o.raw.creators)})</span>`:''}</div>
       ${bench.available?hDelta(o.active_creators,bench.overview.active_creators):''}</div>
     <div class="hero-sep"></div>
     <div class="hero-kpi"><div class="hk-label">Total Commission</div><div class="hk-val">${R(o.commission)}</div><div class="hk-sub">${o.commission_pct}% dari GMV</div>
@@ -693,7 +706,7 @@ function renderGMVSource(){
 function renderChannelKPI(){
   const o=periodData(P).overview;
   document.getElementById('channel-kpi').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-    ${[{k:'GMV/Hari',v:R(o.gmv_per_day)},{k:'Commission Rate',v:o.commission_pct+'%'},{k:'Avg CTR',v:o.avg_ctr+'%'},{k:'Refund Rate',v:o.refund_rate+'%'},{k:'Total Videos',v:N(o.total_videos)},{k:'Active Creators',v:N(o.active_creators)}]
+    ${[{k:'GMV/Hari',v:R(o.gmv_per_day)},{k:'Commission Rate',v:o.commission_pct+'%'},{k:'Avg CTR',v:o.avg_ctr+'%'},{k:'Refund Rate',v:o.refund_rate+'%'},{k:'Total Videos',v:N(o.total_videos)},{k:'Active Creators (≥100 rb)',v:N(o.active_creators)}]
     .map(x=>`<div style="padding:10px;background:var(--gray50);border-radius:6px"><div style="font-size:10px;color:var(--gray500)">${x.k}</div><div style="font-size:15px;font-weight:700;color:var(--gray900);margin-top:2px">${x.v}</div></div>`).join('')}
   </div>`;
 }
@@ -752,7 +765,7 @@ function renderWeekly(){
       {label:'GMV Total',cur:o.total_gmv,bench:bench.overview.total_gmv,fmt:R},
       {label:'Orders',cur:o.total_orders,bench:bench.overview.total_orders,fmt:N},
       {label:'Commission',cur:o.commission,bench:bench.overview.commission,fmt:R},
-      {label:'Active Creators',cur:o.active_creators,bench:bench.overview.active_creators,fmt:N},
+      {label:'Active Creators (≥ Rp100 rb)',cur:o.active_creators,bench:bench.overview.active_creators,fmt:N},
       {label:'Refund Rate',cur:o.refund_rate,bench:bench.overview.refund_rate,fmt:v=>v+'%'},
       {label:'Avg CTR',cur:o.avg_ctr,bench:bench.overview.avg_ctr,fmt:v=>v+'%'},
       {label:'Avg AOV',cur:o.avg_aov,bench:bench.overview.avg_aov,fmt:R},

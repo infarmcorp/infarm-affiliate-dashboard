@@ -343,12 +343,23 @@ function onCombinedPeriodChange(key){
   renderCombined();
 }
 
+function applyRaw(X){
+  Object.keys(X).forEach(function(k){var v=X[k];
+    if(!v||typeof v!=='object'||!v.overview||!v.overview.raw||v.overview.floor)return;
+    var o=v.overview,r=o.raw;
+    o.floor={total_gmv:o.total_gmv,total_orders:o.total_orders,commission:o.commission,refunded:o.refunded,refund_rate:o.refund_rate,avg_aov:o.avg_aov};
+    o.total_gmv=r.gmv;o.total_orders=r.orders;o.avg_aov=r.orders?Math.floor(r.gmv/r.orders):0;o.commission=r.commission;
+    o.commission_pct=r.gmv?Math.round(r.commission/r.gmv*1000)/10:0;o.refunded=r.refunded;
+    o.refund_rate=r.gmv?Math.round(r.refunded/r.gmv*1000)/10:0;o.gmv_per_day=Math.round(r.gmv/o.days);
+  });
+}
 async function loadDataAndInit(){
   try {
     const [ttRes, shRes] = await Promise.all([fetch('data.json'), fetch('data_shopee.json')]);
     if(!ttRes.ok) throw new Error('TikTok HTTP '+ttRes.status);
     if(!shRes.ok) throw new Error('Shopee HTTP '+shRes.status);
     D = await ttRes.json();
+    applyRaw(D);
     SHD = await shRes.json();
     document.getElementById('combinedModeSel').value = CPM;
     populateCombinedPeriodDropdown();
@@ -425,7 +436,7 @@ function renderCombined(){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div style="background:var(--gray50);border-radius:8px;padding:14px;text-align:center">
         <div style="font-size:24px;font-weight:800">${ttOv.active_creators}</div>
-        <div style="font-size:11px;color:var(--gray500)">TikTok creators</div>
+        <div style="font-size:11px;color:var(--gray500)">TikTok creators (GMV ≥ Rp100 rb)</div>
         <div style="margin-top:4px">${deltaHtml.ttCreators||''}</div>
       </div>
       <div style="background:var(--gray50);border-radius:8px;padding:14px;text-align:center">
